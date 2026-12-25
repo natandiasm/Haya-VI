@@ -17,7 +17,31 @@ Haya VI hides anyone unclothed until they have clothes on, gives women, Lucia in
 
 > **Status: not tested in the game yet.** It compiles with MinGW and Visual C++ 2022 and passed simulator checks. See [What has been checked](#what-has-been-checked).
 
-**Contents:** [What it changes](#what-it-changes) · [What it doesn't change](#what-it-doesnt-change) · [Suggested settings](#suggested-settings) · [Install](#install) · [Options and keys](#options-and-keys) · [Known limits](#known-limits-and-points-to-review) · [Build](#build) · [Credits](#credits)
+**Contents:** [Requirements and downloads](#requirements-and-downloads) · [Install](#install) · [What it changes](#what-it-changes) · [What it doesn't change](#what-it-doesnt-change) · [Suggested settings](#suggested-settings) · [Options and keys](#options-and-keys) · [Known limits](#known-limits-and-points-to-review) · [Build](#build) · [Credits](#credits)
+
+## Requirements and downloads
+
+| You need | Version | What for | Download | Repository |
+|---|---|---|---|---|
+| **Haya VI** | Latest | This mod | [Latest release](https://github.com/natandiasm/Haya-VI/releases/latest) | [natandiasm/Haya-VI](https://github.com/natandiasm/Haya-VI) |
+| **ViceHook** | 0.32 or newer | Loads the mod | [Latest release](https://github.com/0x000NULL/vicehook/releases/latest): `ViceHook-<version>-windows-x64.zip` | [0x000NULL/vicehook](https://github.com/0x000NULL/vicehook) |
+| **Kerosene** | 0.13.5 or newer | The menu | ViceHook's installer can get it for you, or [kerosene.gg/download](https://kerosene.gg/download/) | [ACDevkit/Kerosene](https://github.com/ACDevkit/Kerosene) |
+
+You also need GTA VI, Xbox Series build 1.0.2.1, on PC through a compatibility layer. Offline story mode only.
+
+## Install
+
+1. Back up your save. Run the game once, then close it.
+2. Unzip ViceHook and run its `install.bat`. When it asks for a menu, press Enter for **Kerosene**: it downloads that too.
+3. Copy `HayaVI.asi` to the mods folder, the one that holds `ViceHook.dll`.
+4. In `ViceHook.ini`, set `in_frame=1` under `[overlay]`. Without it, blur becomes a plain grey panel.
+5. Remove Modesty if you use it: the keys and masks would overlap.
+
+If you install Kerosene from its own zip, check the ViceHook version afterwards: Kerosene 0.14.5 comes with ViceHook 0.29.2, which has no automatic black screen.
+
+To uninstall, delete `HayaVI.asi` and restart the game.
+
+Switching **Enabled** off gives bodies their original proportions back. Clothes already changed stay until the game dresses that person again.
 
 ## What it changes
 
@@ -81,26 +105,9 @@ It lowers what you see, but it can't promise that nothing gets through. Read the
 | Modest clothes, without covering the head | **Cover the head (hood)** off |
 | The fullest coverage | Leave the defaults, and turn **Censor only until dressed** off to blur every woman at all times |
 
-## Requirements
-
-- GTA VI, Xbox Series build 1.0.2.1, on PC through a compatibility layer. Offline story mode only.
-- [ViceHook](https://github.com/0x000NULL/vicehook) 0.32 or newer. 0.29.2 works without the automatic black screen.
-- [Kerosene](https://github.com/ACDevkit/Kerosene) 0.13.5 or newer, for the menu.
-
-## Install
-
-1. Back up your save.
-2. Download `HayaVI.asi` from the [latest release](https://github.com/natandiasm/Haya-VI/releases/latest) and copy it to the mods folder, the one that holds `ViceHook.dll`.
-3. In `ViceHook.ini`, set `in_frame=1` under `[overlay]`. Without it, blur becomes a plain grey panel.
-4. Remove Modesty if you use it: the keys and masks would overlap.
-
-To uninstall, delete `HayaVI.asi` and restart the game.
-
-Switching **Enabled** off gives bodies their original proportions back. Clothes already changed stay until the game dresses that person again.
-
 ## Options and keys
 
-Options are in **F4 > Addons > Haya VI**. Kerosene keeps them between sessions.
+Options are in the Kerosene menu, under **Addons > Haya VI**. It opens with F4 on larp and Vodka, F5 on Nerr, F6 on darner and F7 on VIctory. Kerosene keeps them between sessions.
 
 | Option | Starts as | What it does |
 |---|---|---|
