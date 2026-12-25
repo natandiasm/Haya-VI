@@ -1,0 +1,24 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022  # has Visual Studio 2022, which build.cmd asks for
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build and test
+        shell: cmd
+        run: call build.cmd
+      - uses: actions/upload-artifact@v7
+        with:
+          name: HayaVI
+          path: build/Release/HayaVI.asi
+          if-no-files-found: error

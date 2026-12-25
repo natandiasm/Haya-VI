@@ -1,0 +1,75 @@
+# Actions > Release > Run workflow. Raises the version, builds and tests, then commits, tags and publishes.
+# Nothing is pushed or published unless the build and its tests pass.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: How the version goes up
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-2022
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Raise the version
+        id: version
+        env:
+          BUMP: ${{ inputs.bump }}
+        run: |
+          version=$(bash .github/scripts/bump-version.sh "$BUMP")
+          if git ls-remote --exit-code --tags origin "refs/tags/v$version" >/dev/null; then
+            echo "::error::Tag v$version already exists"; exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Version $version" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Build and test
+        shell: cmd
+        run: call build.cmd
+
+      - name: Package
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          grep -qaF "$VERSION" build/Release/HayaVI.asi || { echo "::error::The .asi doesn't hold version $VERSION"; exit 1; }
+          mkdir -p "out/HayaVI-$VERSION/licenses"
+          cp build/Release/HayaVI.asi out/
+          cp build/Release/HayaVI.asi README.md LICENSE THIRD_PARTY.md "out/HayaVI-$VERSION/"
+          cp sdk/vicehook-0.27.0/LICENSE "out/HayaVI-$VERSION/licenses/ViceHook-LICENSE.txt"
+          cp sdk/vicehook-0.27.0/NOTICE.md "out/HayaVI-$VERSION/licenses/ViceHook-NOTICE.md"
+          cp sdk/vicehook-0.27.0/LICENSE-nativedb "out/HayaVI-$VERSION/licenses/"
+          cp sdk/kerosene-addon-1.3/LICENSE "out/HayaVI-$VERSION/licenses/Kerosene-LICENSE.txt"
+          cd out && 7z a -tzip "HayaVI-$VERSION.zip" "HayaVI-$VERSION"
+
+      - name: Commit and tag
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Release v$VERSION" -- VERSION
+          git tag "v$VERSION"
+          git push --atomic origin HEAD:refs/heads/main "refs/tags/v$VERSION"
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: gh release create "v$VERSION" out/HayaVI.asi "out/HayaVI-$VERSION.zip" --verify-tag --title "Haya VI $VERSION" --generate-notes

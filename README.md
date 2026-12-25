@@ -1,1 +1,175 @@
-# Haya-VI
+<p align="center">
+  <img src="assets/haya-vi-logo.svg" alt="Haya VI logo" width="480">
+</p>
+
+<p align="center"><b>Play GTA VI's story without the nudity.</b><br>
+Offline story mode · GPL-3.0-or-later</p>
+
+<p align="center">
+  <a href="https://github.com/natandiasm/Haya-VI/releases/latest"><img src="https://img.shields.io/github/v/release/natandiasm/Haya-VI?label=release" alt="Latest release"></a>
+  <a href="https://github.com/natandiasm/Haya-VI/actions/workflows/build.yml"><img src="https://github.com/natandiasm/Haya-VI/actions/workflows/build.yml/badge.svg" alt="Build status"></a>
+</p>
+
+Haya VI covers nudity on screen, gives women loose, long clothes and tones down body proportions. Every part can be switched off on its own.
+
+**It is for anyone who would rather not see nudity**: people of any faith or none, parents, families sharing a living room, and streamers. *Haya* is an Arabic word for modesty; the name is where the idea started, not a limit on who it is for.
+
+> **Status: not tested in the game yet.** It compiles with MinGW and Visual C++ 2022 and passed simulator checks. See [What has been checked](#what-has-been-checked).
+
+**Contents:** [What it changes](#what-it-changes) · [What it doesn't change](#what-it-doesnt-change) · [Suggested settings](#suggested-settings) · [Install](#install) · [Options and keys](#options-and-keys) · [Known limits](#known-limits-and-points-to-review) · [Build](#build) · [Credits](#credits)
+
+## What it changes
+
+### At a glance
+
+| | Women | Lucia, while you play as her | Men |
+|---|---|---|---|
+| Clothes | Replaced | Replaced (optional) | Not changed |
+| Body proportions | Reduced | Reduced (optional) | Not changed |
+| Blur or bars | When unclothed, and until the new clothes arrive | Same | When unclothed |
+| Black screen in cutscenes | When unclothed | When unclothed | When unclothed |
+
+Nudists, club dancers and adult actors, women and men, stay censored even when dressed. They are recognised by a list of 25 character models.
+
+### Clothes
+
+| Part | By default | Alternative |
+|---|---|---|
+| Top | Loose hoodie, closed, long sleeves, **hood up** | Loose long-sleeved shirt or sweatshirt, head uncovered |
+| Bottom | Long, loose skirt | Long, loose trousers |
+
+- **Comes off:** the old top, trousers, shorts, skirt or dress. With the hood on, also hats, bandanas and hair accessories.
+- **Stays on:** shoes, jewellery, glasses, bags, underwear and everything else.
+- An old piece only comes off once its replacement is on, so the mod never undresses anyone.
+- The same woman keeps the same clothes, picked from 47 pieces the game already has.
+- **Uniforms and gear are kept:** women wearing badges, body armour, holsters, helmets, parachutes or costumes are left as they are.
+
+### Body proportions
+
+Reduces the size and roundness of the bust, cleavage, hip width, and hip, butt and thigh fat. The strength goes from 0 (as in the game) to 100% and starts at **60%**. Height, head and face don't change.
+
+### Censoring on screen
+
+- **Blur or bars** over the chest and hips, up to 80 m away. Set separately for nudity and dancers, for other women, and for Lucia.
+- **Black screen in cutscenes** when someone unclothed is within 15 m of the camera. It lasts until the scene ends, and a key shows the scene if you want it back.
+- **Manual black screen** on a key, for any other moment.
+
+## What it doesn't change
+
+- **Game files:** none are modified. The mod is one `.asi` file.
+- **Men's clothes and bodies.**
+- **Sound:** dialogue, music and sound effects still play, including during a black screen.
+- **Anything that isn't a person:** posters, billboards, statues, and screens inside the game.
+- **Other content:** violence, language and suggestive scenes where people keep their clothes on.
+
+It lowers what you see, but it can't promise that nothing gets through. Read the [known limits](#known-limits-and-points-to-review) before playing with children around; the game's own age rating still applies.
+
+## Suggested settings
+
+| You want | Set |
+|---|---|
+| Only to avoid nudity, with everyone else as in the game | **Enabled** off, **Censor: women** and **Censor: Lucia** to None. Keep **Censor: nudity and dancers** on Blur and the black screen on |
+| Modest clothes, without covering the head | **Cover the head (hood)** off |
+| The fullest coverage | Leave the defaults, and turn **Censor only until dressed** off to blur every woman at all times |
+
+## Requirements
+
+- GTA VI, Xbox Series build 1.0.2.1, on PC through a compatibility layer. Offline story mode only.
+- [ViceHook](https://github.com/0x000NULL/vicehook) 0.32 or newer. 0.29.2 works without the automatic black screen.
+- [Kerosene](https://github.com/ACDevkit/Kerosene) 0.13.5 or newer, for the menu.
+
+## Install
+
+1. Back up your save.
+2. Download `HayaVI.asi` from the [latest release](https://github.com/natandiasm/Haya-VI/releases/latest) and copy it to the mods folder, the one that holds `ViceHook.dll`.
+3. In `ViceHook.ini`, set `in_frame=1` under `[overlay]`. Without it, blur becomes a plain grey panel.
+4. Remove Modesty if you use it: the keys and masks would overlap.
+
+To uninstall, delete `HayaVI.asi` and restart the game.
+
+Switching **Enabled** off gives bodies their original proportions back. Clothes already changed stay until the game dresses that person again.
+
+## Options and keys
+
+Options are in **F4 > Addons > Haya VI**. Kerosene keeps them between sessions.
+
+| Option | Starts as | What it does |
+|---|---|---|
+| Enabled | On | Clothes and body proportions. Censoring has its own options below |
+| Cover the head (hood) | On | Hoodie with the hood up. Off: a loose long-sleeved shirt |
+| Loose trousers instead of a skirt | Off | Trousers instead of a long skirt |
+| Include my character | On | Also applies the clothes and proportions to Lucia while you play as her |
+| Black screen in scenes with nudity | On | Black screen until the cutscene ends |
+| Censor only until dressed | On | Women and Lucia are censored only until the new clothes arrive. Off: always |
+| Censor: nudity and dancers | Blur | None, Blur or Bars |
+| Censor: women | Blur | None, Blur or Bars |
+| Censor: Lucia | Blur | None, Blur or Bars |
+| Reduce proportions | 60% | 0 to 100%, in steps of 10 |
+
+| Key | Action |
+|---|---|
+| `[` | Cycles censoring: as set in the menu, all blur, off, all bars |
+| `]` | Black screen. Tap to switch it on or off, or hold to keep it only while pressed. During an automatic black screen, it shows the scene |
+
+**Off** on the `[` key also stops the automatic black screen.
+
+## Known limits and points to review
+
+- With **Enabled** off, women are never marked as dressed, so **Censor: women** covers them all the time unless set to None.
+- Sound is not cut during a black screen.
+- Sex scenes with clothes or underwear on don't trigger the black screen.
+- Nudity can show for a moment: clothes are checked about every 0.7 s, and clothing assets take time to load.
+- Pressing Esc, Start or Back stops all drawing for 250 ms, the black screen included. This avoids a mask stuck over the pause menu.
+- Cutscene detection relies on ViceHook's `VH_STATE_CUTSCENE`, which its own author had not yet seen working in the game.
+- `isNude()` goes by clothing categories. The unnamed categories for bodysuits, corsets and bath towels are included; another unnamed one, or sports tops and leggings filed with the base body, can still cause a false positive. `fullbody` always counts as covered. The black screen needs two readings in a row.
+- `readCamera()` and `Box::add()` assume camera rotation in radians and a vertical field of view.
+- Clothing keys are built by hand in `wear()`: item, pack, gender and level-of-detail mask.
+
+## Build
+
+Windows, Visual Studio 2022 with C++, and CMake 3.21 or newer. The SDK headers and library are in `sdk/`.
+
+```
+build.cmd
+```
+
+This builds `build\Release\HayaVI.asi` and runs a short simulator test. It copies nothing to the game. `install.ps1` does that, and keeps a backup of an older copy.
+
+## Releases
+
+In **Actions > Release > Run workflow**, pick how the version goes up: `patch` (0.1.0 to 0.1.1, fixes), `minor` (0.1.0 to 0.2.0, new features) or `major` (0.1.0 to 1.0.0). The workflow updates the `VERSION` file, builds and tests the mod, and only then commits the new version to `main`, tags it and publishes the release. The menu shows the same version.
+
+Every push to `main` and every pull request is also built and tested, without publishing anything.
+
+## Code map
+
+| File | What it does |
+|---|---|
+| `src/plugin.cpp` | Entry points, clothes, proportions and menus |
+| `src/censor.h` | Masks, nudity check, black screen and keys. Included by `plugin.cpp` |
+| `src/pieces.h` | Clothing pieces, as `{item, pack}` |
+| `src/nude_models.h` | Nudist, dancer and adult actor models |
+| `VERSION` | The mod's version, the only place it is written |
+
+Two scripts run side by side as fibers on the game's script thread. `scriptMain` dresses people and may wait several seconds for an asset. `censor::script` draws every frame. They share `g_seen`, so no reference into it may be kept across a wait.
+
+## What has been checked
+
+- Compiles with MinGW-w64 (GCC 13). The Visual Studio 2022 compiler (19.44, run under Wine) builds it with `/W4 /WX` and no warnings. `build.cmd` itself hasn't been run on Windows yet.
+- Checked in ViceHook's simulator, with fake people added to it: dressing, removing old pieces, restoring proportions, mask position, black screen and pausing. That fake world is not in this repository; `build.cmd` only checks loading and the "ViceHook too old" notice.
+- **Not checked:** anything in the real game, and the `[` and `]` keys.
+
+## Credits
+
+- **[natandiasm](https://github.com/natandiasm):** co-author.
+- **[Modesty](https://github.com/KingofKFCJamal/Modesty-GTA6) by KingofKFCJamal:** the idea, groups, modes and keys of the censoring. The code here was written from scratch, because Modesty has no licence.
+- **gta6-mod-team (vilaherba-design):** mod template and build scripts, GPL-3.0-or-later.
+- **[Kerosene](https://github.com/ACDevkit/Kerosene) (ACDevkit):** clothing data, model names and key format, MIT.
+- **[ViceHook](https://github.com/0x000NULL/vicehook) (Ethan Aldrich):** script hook and SDK, MIT.
+- **KLVS and Z-ROX, and the [Modmee Character Editor](https://github.com/Modmee/modmee-character-editor):** body controls. **SixNG by holdmysocks:** their names.
+
+## Licence
+
+GPL-3.0-or-later ([LICENSE](LICENSE)). Third-party material keeps its own licence ([THIRD_PARTY.md](THIRD_PARTY.md)).
+
+Not affiliated with Rockstar Games or Take-Two. No game files are included.

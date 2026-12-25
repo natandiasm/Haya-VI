@@ -1,0 +1,3 @@
+Kerosene's addon interface (Addon API 1.3).
+From tag v0.14.1-alpha (commit 94fc572) of https://git.kerosene.gg/ACDevKit/Kerosene.
+Guide: ../../docs/KEROSENE-ADDONS.md.
