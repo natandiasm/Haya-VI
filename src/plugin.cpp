@@ -7,7 +7,7 @@
 // Needs ViceHook 0.29.2+ (pedWornEquip), 0.32+ for the automatic black screen, and Kerosene 0.13.5+ for the menu.
 // Licence: GPL-3.0-or-later. Credits: mod template by gta6-mod-team; piece data and key format from Kerosene (ACDevkit);
 // body controls by KLVS and Z-ROX, through the Modmee Character Editor, with names from SixNG (holdmysocks); censoring
-// based on Modesty by KingofKFCJamal (see censor.h). Co-author: natandiasm.
+// based on Modesty by KingofKFCJamal (see censor.h). Author: natandiasm. Co-author: Claude.
 #include <algorithm>
 #include <atomic>
 #include <cmath>

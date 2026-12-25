@@ -4,7 +4,7 @@
 
 <p align="center"><b>Play GTA VI's story without the nudity.</b><br>
 Offline story mode · GPL-3.0-or-later<br>
-Co-author: <a href="https://github.com/natandiasm">natandiasm</a></p>
+Author: <a href="https://github.com/natandiasm">natandiasm</a> · Co-author: Claude</p>
 
 <p align="center">
   <a href="https://github.com/natandiasm/Haya-VI/releases/latest"><img src="https://img.shields.io/github/v/release/natandiasm/Haya-VI?label=release" alt="Latest release"></a>
@@ -162,7 +162,8 @@ Two scripts run side by side as fibers on the game's script thread. `scriptMain`
 
 ## Credits
 
-- **[natandiasm](https://github.com/natandiasm):** co-author.
+- **[natandiasm](https://github.com/natandiasm):** author.
+- **Claude (Anthropic):** co-author.
 - **[Modesty](https://github.com/KingofKFCJamal/Modesty-GTA6) by KingofKFCJamal:** the idea, groups, modes and keys of the censoring. The code here was written from scratch, because Modesty has no licence.
 - **gta6-mod-team (vilaherba-design):** mod template and build scripts, GPL-3.0-or-later.
 - **[Kerosene](https://github.com/ACDevkit/Kerosene) (ACDevkit):** clothing data, model names and key format, MIT.
