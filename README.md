@@ -3,7 +3,8 @@
 </p>
 
 <p align="center"><b>Play GTA VI's story without the nudity.</b><br>
-Offline story mode · GPL-3.0-or-later</p>
+Offline story mode · GPL-3.0-or-later<br>
+Co-author: <a href="https://github.com/natandiasm">natandiasm</a></p>
 
 <p align="center">
   <a href="https://github.com/natandiasm/Haya-VI/releases/latest"><img src="https://img.shields.io/github/v/release/natandiasm/Haya-VI?label=release" alt="Latest release"></a>
