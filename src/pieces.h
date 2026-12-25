@@ -62,3 +62,42 @@ static const Piece PANTS[] = {
     {0xE8359B09u, 0x44E21C90u},  // Track Pants 15: pantstrack_fr1_014_loose_mw_long_full
     {0x74D3D8FCu, 0x0CA9532Au},  // Cargo Pants 13: pantscargo_fr1_012_loose_mw_long_full
 };
+
+// ---------- Backups from the game's own wardrobe catalogue ----------
+// The pieces above belong to pedestrians, and the game may only know them while such a pedestrian's kit is loaded. These
+// are always known. The catalogue's long skirts all have a split, so the backup for a skirt is wide trousers.
+// Picked by name: how they fall on the body hasn't been seen in the game.
+static constexpr uint32_t BASE = 0x44E21C90u;  // the default pack
+static const Piece BACKUP_BOTTOMS[] = {
+    {0xA86884D4u, BASE},  // Wide Leg Dress Pants, Black Pinstripe
+    {0x6E3733F4u, BASE},  // Wide Creased Suit Pants, Black
+    {0x83865E92u, BASE},  // Wide Creased Suit Pants, Midnight Blue
+    {0x5F1195A9u, BASE},  // Wide Creased Suit Pants, Olive
+    {0x03E1DF4Bu, BASE},  // Wide Creased Suit Pants, Taupe
+};
+static const Piece BACKUP_TOPS[] = {
+    {0xFDDA0E89u, BASE},  // Onguard Fleece Sweatshirt, Light Gray
+    {0xCAE9BF6Au, BASE},  // Onguard Fleece Sweatshirt, Almond
+    {0x1DBA9C94u, BASE},  // Onguard Fleece Sweatshirt, Muted Sage
+    {0x9F4B1FB3u, BASE},  // Crew Neck Sweatshirt, Dark Blue
+    {0x8D0C7B36u, BASE},  // Crew Neck Sweatshirt, Storm Gray
+};
+// With a backup top there is no hood, so a scarf covers the head.
+static const Piece SCARVES[] = {
+    {0x80C75958u, BASE},  // Silk Headscarf, Black & White
+    {0xCC4BF060u, BASE},  // Rear Tied Headscarf, Green
+    {0x37C2C754u, BASE},  // Silk Headscarf, White & Teal
+};
+// Men only get clothes when they have none.
+static const Piece MEN_TOPS[] = {
+    {0x3554529Du, BASE},  // Long Sleeve T-Shirt, Black
+    {0xDD0039B9u, BASE},  // Crew Neck Sweatshirt, Faded Navy
+    {0x79FED639u, BASE},  // Long Sleeve T-Shirt, White
+    {0xE2D6E4B6u, BASE},  // Crew Neck Sweatshirt, Navy
+};
+static const Piece MEN_BOTTOMS[] = {
+    {0x2F4017A8u, BASE},  // Classic Joggers, Dark Brown
+    {0xA39C3BEAu, BASE},  // Drawstring Chinos, Black
+    {0xBD4DF054u, BASE},  // Classic Joggers, Light Gray
+    {0x3F1E7414u, BASE},  // Drawstring Chinos, Blue
+};

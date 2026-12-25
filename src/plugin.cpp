@@ -2,7 +2,7 @@
 // (offline story mode, game build 1.0.2.1).
 //
 // Uses only pieces the game already has (pieces.h) and the game's own body controls. Nobody is ever left undressed:
-// an old piece only comes off once the new one is on.
+// an old piece only comes off once the new one is on, and whoever has no clothes stays invisible until they have.
 //
 // Needs ViceHook 0.29.2+ (pedWornEquip), 0.32+ for the automatic black screen, and Kerosene 0.13.5+ for the menu.
 // Licence: GPL-3.0-or-later. Credits: mod template by gta6-mod-team; piece data and key format from Kerosene (ACDevkit);
@@ -13,6 +13,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <map>
 #include <string>
 #include <vector>
 #include "natives.h"
@@ -32,7 +33,7 @@ static std::atomic<const KeroseneApiV1*> g_kerosene{nullptr};
 
 // The menus only change these values; the script loop, which is allowed to wait, does the work.
 static std::atomic<bool> g_enabled{true}, g_hood{true}, g_trousers{false}, g_includeMe{true};
-static std::atomic<int> g_reduce{60};      // how much body proportions are reduced, 0 to 100
+static std::atomic<int> g_reduce{100};     // how much body proportions are reduced, 0 to 100
 static std::atomic<bool> g_changed{false};  // an option changed: dress everyone again
 
 // ---------- Newer ViceHook functions, looked up by name (the bundled SDK is older) ----------
@@ -87,12 +88,23 @@ static std::vector<uint32_t> slots(std::initializer_list<const char*> names) {
 }
 static bool has(const std::vector<uint32_t>& v, uint32_t x) { return std::find(v.begin(), v.end(), x) != v.end(); }
 
-// ---------- Every woman seen so far ----------
+// Nudists, dancers and adult actors, by model.
+static bool isNudeModel(Ped p) {
+    const uint64_t model = vh::invoke<uint64_t>(0x6DEF2C9A2589560Cull, p);  // GET_ENTITY_MODEL with all 64 bits
+    return std::find(std::begin(NUDE_MODELS), std::end(NUDE_MODELS), model) != std::end(NUDE_MODELS);
+}
+
+namespace censor { static bool confirmedNude(Ped p); }  // censor.h
+
+// ---------- Every woman, and every unclothed man, seen so far ----------
 struct Seen {
     Ped ped;
     bool dressed = false;
-    bool changed = false;  // the game changed her clothes while dress() was waiting
-    int tries = 0;
+    bool changed = false;  // the game changed the clothes while dress() was waiting
+    int tries = 0;         // failures in a row
+    uint32_t attempt = 0;  // moves on to other pieces after a failure
+    ULONGLONG retryAt = 0;
+    uint32_t top = 0, bottom = 0;   // what this mod put on; 0 when their own clothes were kept
     std::vector<BodyControl> body;  // the original body, read once
     bool bodyRead = false;
 };
@@ -120,10 +132,24 @@ static int bodyNibble(Ped p) {
     return -1;
 }
 
-// Puts on a piece from the list; if the chosen one doesn't load, tries the next ones. Returns the item worn, or 0.
+// Pieces the game didn't load in time. Each one costs up to 6 s, so they are left alone for a while,
+// and the whole list with them once a few have failed.
+static std::map<uint64_t, ULONGLONG> g_slow;
+static constexpr ULONGLONG SLOW_AFTER = 3000, SLOW_FOR = 180000;
+
+// Puts on a piece from the list; if the chosen one doesn't load, tries one more. Returns the item worn, or 0.
 template <size_t N> static uint32_t wear(Ped p, const Piece (&list)[N], uint32_t pick, int nibble) {
-    for (uint32_t i = 0; i < 3; ++i) {
-        const Piece& piece = list[(pick + i) % N];
+    const auto resting = [](const Piece& x) {
+        const auto slow = g_slow.find((static_cast<uint64_t>(x.pack) << 32) | x.item);
+        return slow != g_slow.end() && GetTickCount64() < slow->second;
+    };
+    if (std::count_if(std::begin(list), std::end(list), resting) >= 3) return 0;
+    int left = 2;
+    for (uint32_t i = 0; i < N && left > 0; ++i) {
+        const Piece& piece = list[(pick % N + i) % N];
+        if (resting(piece)) continue;
+        const ULONGLONG start = GetTickCount64();
+        --left;
         uint8_t key[12] = {};
         std::memcpy(key, &piece.item, 4);
         std::memcpy(key + 4, &piece.pack, 4);
@@ -133,6 +159,8 @@ template <size_t N> static uint32_t wear(Ped p, const Piece (&list)[N], uint32_t
         key[11] = 0xFF;
         if (pEquip(p, key)) return piece.item;
         if (!ENTITY::DOES_ENTITY_EXIST(p)) return 0;
+        const ULONGLONG end = GetTickCount64();
+        if (end - start >= SLOW_AFTER) g_slow[(static_cast<uint64_t>(piece.pack) << 32) | piece.item] = end + SLOW_FOR;
     }
     return 0;
 }
@@ -140,52 +168,89 @@ template <size_t N> static uint32_t wear(Ped p, const Piece (&list)[N], uint32_t
 template <size_t N> static bool in(const Piece (&list)[N], uint32_t item) {
     return std::any_of(std::begin(list), std::end(list), [&](const Piece& x) { return x.item == item; });
 }
+static bool ourTop(uint32_t i) { return in(HOODS, i) || in(SHIRTS, i) || in(BACKUP_TOPS, i) || in(MEN_TOPS, i); }
+static bool ourBottom(uint32_t i) { return in(SKIRTS, i) || in(PANTS, i) || in(BACKUP_BOTTOMS, i) || in(MEN_BOTTOMS, i); }
 
-static bool dress(Ped p) {
-    static const std::vector<uint32_t> UNIFORM =
-        slots({"badges", "armortorso", "holstersleg", "holstersshoulder", "helmets", "costume", "parachutes"});
+struct Outfit {
+    bool done = false;
+    uint32_t top = 0, bottom = 0;  // 0 when their own clothes were kept
+};
+
+// Police, medics and so on keep their clothes, but only if those really cover: a holster over a bikini doesn't count.
+static bool coveringUniform(const std::vector<WornPiece>& w) {
+    static const std::vector<uint32_t> GEAR = slots({"badges", "armortorso", "holstersleg", "holstersshoulder", "helmets", "parachutes"});
+    static const std::vector<uint32_t> COSTUME = slots({"costume"}), SUIT = slots({"fullbody"});
+    static const std::vector<uint32_t> TOP = slots({"tshirts", "shirts", "sweatshirts", "hoodies", "jackets", "coats"});
+    static const std::vector<uint32_t> LEGS = slots({"pants"});
+    auto any = [&](const std::vector<uint32_t>& list) {
+        return std::any_of(w.begin(), w.end(), [&](const WornPiece& x) { return has(list, x.category); });
+    };
+    return any(COSTUME) || (any(GEAR) && (any(SUIT) || (any(TOP) && any(LEGS))));
+}
+
+static Outfit dress(Ped p, bool woman, uint32_t attempt) {
     static const std::vector<uint32_t> TOP =
         slots({"tshirts", "shirts", "tanktops", "sweatshirts", "hoodies", "jackets", "coats", "vests", "gilets"});
     static const std::vector<uint32_t> BOTTOM = slots({"pants", "shorts", "skirts"});
     static const std::vector<uint32_t> WHOLE = slots({"dress"});
     static const std::vector<uint32_t> HEAD = slots({"hats", "bandanas", "hairaccessories"});
 
+    Outfit o;
     const std::vector<WornPiece> before = worn(p);
-    if (before.empty()) return false;  // still loading
-    for (const WornPiece& w : before)
-        if (has(UNIFORM, w.category)) return true;  // police, medics and so on: already covered
+    if (before.empty()) return o;  // still loading
+    if (woman && !isNudeModel(p) && coveringUniform(before)) {
+        o.done = true;
+        return o;
+    }
 
     const int nibble = bodyNibble(p);
-    if (nibble < 0) return false;
+    if (nibble < 0) return o;
     const uint64_t mix = (p.a ^ (p.b * 0x9E3779B97F4A7C15ull)) * 0xD6E8FEB86659FD93ull;
-    const uint32_t pick = static_cast<uint32_t>(mix >> 40);  // the same woman always gets the same clothes
-    const bool hood = g_hood;
-    const uint32_t bottom = g_trousers ? wear(p, PANTS, pick, nibble) : wear(p, SKIRTS, pick, nibble);
-    const uint32_t top = hood ? wear(p, HOODS, pick / 16, nibble) : wear(p, SHIRTS, pick / 16, nibble);
+    const uint32_t pick = static_cast<uint32_t>(mix >> 40) + attempt * 2;  // the same person always gets the same clothes
+    const bool hood = woman && g_hood;
+    uint32_t scarf = 0;
+    if (woman) {
+        o.bottom = g_trousers ? wear(p, PANTS, pick, nibble) : wear(p, SKIRTS, pick, nibble);
+        if (!o.bottom) o.bottom = wear(p, BACKUP_BOTTOMS, pick, nibble);
+        o.top = hood ? wear(p, HOODS, pick / 16 + attempt * 2, nibble) : wear(p, SHIRTS, pick / 16 + attempt * 2, nibble);
+        if (!o.top) {
+            o.top = wear(p, BACKUP_TOPS, pick / 16 + attempt * 2, nibble);
+            if (o.top && hood) scarf = wear(p, SCARVES, pick, nibble);
+        }
+    } else {
+        o.bottom = wear(p, MEN_BOTTOMS, pick, nibble);
+        o.top = wear(p, MEN_TOPS, pick / 16 + attempt * 2, nibble);
+    }
 
     for (const WornPiece& w : worn(p)) {
-        if (w.item == top || w.item == bottom) continue;
-        const bool isTop = has(TOP, w.category) || in(HOODS, w.item) || in(SHIRTS, w.item);
-        const bool isBottom = has(BOTTOM, w.category) || in(SKIRTS, w.item) || in(PANTS, w.item);
-        const bool off = (top && isTop) || (bottom && isBottom) ||
-                         (top && bottom && has(WHOLE, w.category)) || (top && hood && has(HEAD, w.category));
+        if (w.item == o.top || w.item == o.bottom || w.item == scarf) continue;
+        const bool isTop = has(TOP, w.category) || ourTop(w.item);
+        const bool isBottom = has(BOTTOM, w.category) || ourBottom(w.item);
+        const bool off = (o.top && isTop) || (o.bottom && isBottom) ||
+                         (o.top && o.bottom && has(WHOLE, w.category)) || (o.top && hood && has(HEAD, w.category));
         if (off) pRemove(p, w.item);
     }
-    return top && bottom;
+    o.done = o.top && o.bottom;
+    return o;
 }
 
 // ---------- Proportions ----------
-// "more" raises and "less" lowers the same measure; without a "less", "more" itself goes down. Height and head don't change.
-struct Shape { uint32_t more, less; };
+// "more" raises and "less" lowers the same measure; without a "less", "more" itself goes down, as far as
+// "floor". Height, head and face don't change, so adults still look like adults.
+struct Shape { uint32_t more, less; float floor = 0; };
 static const Shape SHAPES[] = {
+    {0xFBC18785u, 0x47164EB7u},  // chest fat
     {0x377B0101u, 0x48F90678u},  // breast size
     {0x8A7D0C78u, 0xB2EFCB7Fu},  // breast roundness
     {0xF9DC7B4Cu, 0xC7717EDFu},  // cleavage
-    {0x6C83D62Bu, 0},            // hip width
+    {0x6C83D62Bu, 0, -0.5f},     // hip width
     {0x0978BF99u, 0x596B89F1u},  // hip fat
-    {0x5A502AE2u, 0},            // butt size
+    {0x5A502AE2u, 0, -0.5f},     // butt size
     {0xB65F7951u, 0x1D70BFC2u},  // butt fat
     {0x525A6395u, 0x7636CA63u},  // thigh fat
+    {0xFC1AAED3u, 0},            // hip muscle
+    {0x2267FEEBu, 0},            // butt muscle
+    {0x9E37DC2Eu, 0},            // thigh muscle
 };
 
 static void shape(Seen& s) {
@@ -211,23 +276,34 @@ static void shape(Seen& s) {
             if (more) put(sh.more, more->value * (1.0f - amount));
             put(sh.less, std::min(1.0f, less->value + amount));
         } else if (more) {
-            put(sh.more, std::max(-0.5f, more->value - amount * 0.5f));
+            put(sh.more, more->value + (std::min(sh.floor, more->value) - more->value) * amount);
         }
     }
 }
 
+static void restoreBody(const Seen& s) {
+    if (!s.bodyRead || !ENTITY::DOES_ENTITY_EXIST(s.ped)) return;
+    for (const Shape& sh : SHAPES)
+        for (const BodyControl& c : s.body)
+            if (c.id == sh.more || (sh.less && c.id == sh.less)) pBodySet(s.ped, c.id, c.value);
+}
 // Gives the original bodies back when the mod is switched off or reloaded (otherwise the next load would take the reduced
 // body for the original one and reduce it again). Doesn't wait, so it can run as an unload handler.
 static void restoreBodies() {
-    for (const Seen& s : g_seen)
-        if (s.bodyRead && ENTITY::DOES_ENTITY_EXIST(s.ped))
-            for (const Shape& sh : SHAPES)
-                for (const BodyControl& c : s.body)
-                    if (c.id == sh.more || (sh.less && c.id == sh.less)) pBodySet(s.ped, c.id, c.value);
+    for (const Seen& s : g_seen) restoreBody(s);
     g_seen.clear();
 }
 
 // ---------- Loop ----------
+static constexpr int MAX_TRIES = 5;
+static constexpr ULONGLONG RETRY_AFTER = 30000;
+
+struct Job {
+    Ped ped;
+    bool woman = false, bare = false;
+    float distance = 0;
+};
+
 static void pass() {
     const std::vector<Ped> peds = allPeds();
     g_seen.erase(std::remove_if(g_seen.begin(), g_seen.end(),
@@ -236,33 +312,54 @@ static void pass() {
 
     const Ped me = PLAYER::PLAYER_PED_ID();
     const Vector3 a = ENTITY::GET_ENTITY_COORDS(me, FALSE);
-    std::vector<std::pair<float, Ped>> women;
+    std::vector<Job> jobs;
     for (const Ped& p : peds) {
-        if (!isWoman(p) || (p == me && !g_includeMe)) continue;
+        Job j;
+        j.ped = p;
+        j.woman = isWoman(p);
+        if (p == me && (!j.woman || !g_includeMe)) {  // Lucia gets her own body back when she is left out
+            const auto mine = std::find_if(g_seen.begin(), g_seen.end(), [&](const Seen& s) { return s.ped == me; });
+            if (mine != g_seen.end()) restoreBody(*mine), g_seen.erase(mine);
+            continue;
+        }
+        if (!j.woman && (!ENTITY::DOES_ENTITY_EXIST(p) || !PED::IS_PED_HUMAN(p))) continue;
+        j.bare = censor::confirmedNude(p) || isNudeModel(p);
+        if (!j.woman && !j.bare) continue;  // men are only dressed when they have no clothes
         const Vector3 b = ENTITY::GET_ENTITY_COORDS(p, FALSE);
-        women.push_back({(a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y) + (a.z - b.z) * (a.z - b.z), p});
+        j.distance = (a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y) + (a.z - b.z) * (a.z - b.z);
+        jobs.push_back(j);
     }
-    std::sort(women.begin(), women.end(), [](const auto& x, const auto& y) { return x.first < y.first; });
+    // Whoever has no clothes goes first, then the nearest.
+    std::sort(jobs.begin(), jobs.end(), [](const Job& x, const Job& y) { return x.bare != y.bare ? x.bare : x.distance < y.distance; });
 
-    int dressedNow = 0;
-    for (const auto& w : women) {  // nearest first
-        if (!g_enabled || g_changed) return;
-        if (!ENTITY::DOES_ENTITY_EXIST(w.second)) continue;
-        if (!find(w.second)) {
+    // Every body first: that doesn't wait, and dressing can take several seconds.
+    for (const Job& j : jobs) {
+        if (!find(j.ped)) {
             Seen fresh;
-            fresh.ped = w.second;
+            fresh.ped = j.ped;
             g_seen.push_back(fresh);
         }
-        shape(*find(w.second));
-        Seen* s = find(w.second);
-        if (s->dressed || s->tries >= 5 || dressedNow >= 8) continue;  // at most 8 a pass, so whoever comes close goes first
-        ++s->tries;
+        if (j.woman) shape(*find(j.ped));
+    }
+
+    int dressedNow = 0;
+    for (const Job& j : jobs) {
+        if (!g_enabled || g_changed || dressedNow >= 8) return;  // at most 8 a pass, so whoever comes close goes first
+        Seen* s = find(j.ped);
+        if (!s || s->dressed || !ENTITY::DOES_ENTITY_EXIST(j.ped)) continue;
+        if (s->tries >= MAX_TRIES && GetTickCount64() < s->retryAt) continue;
         s->changed = false;
         ++dressedNow;
-        const bool ok = dress(w.second);  // waits for the game: the list may change meanwhile
-        if (Seen* again = find(w.second)) {
-            again->dressed = ok && !again->changed;  // changed meanwhile: check her again on the next pass
-            if (ok) again->tries = 0;
+        const Outfit o = dress(j.ped, j.woman, s->attempt);  // waits for the game: the list may change meanwhile
+        if (Seen* again = find(j.ped)) {
+            again->top = o.top, again->bottom = o.bottom;
+            again->dressed = o.done && !again->changed;  // changed meanwhile: look again on the next pass
+            if (o.done) {
+                again->tries = 0;
+            } else {
+                ++again->attempt;
+                if (++again->tries >= MAX_TRIES) again->retryAt = GetTickCount64() + RETRY_AFTER;
+            }
         }
         WAIT(0);
     }
@@ -278,6 +375,11 @@ static void onPedDressed(const char*, const char*, void*) {
 
 #include "censor.h"
 
+static void undoAll() {  // unload handler: doesn't wait
+    censor::showAll();
+    restoreBodies();
+}
+
 // ---------- Menu ----------
 struct Toggle { const char* name; const char* help; std::atomic<bool>* value; };
 static const Toggle TOGGLES[] = {
@@ -285,6 +387,7 @@ static const Toggle TOGGLES[] = {
     {"Cover the head (hood)", "Loose hoodie with the hood up. Off: a loose long-sleeved shirt.", &g_hood},
     {"Loose trousers instead of a skirt", "Off: a long skirt.", &g_trousers},
     {"Include my character", "Applies to Lucia while you play as her.", &g_includeMe},
+    {"Hide anyone unclothed", "Invisible until their clothes are on. Off: only blur or bars.", &censor::g_hide},
     {"Black screen in scenes with nudity", "Until the scene ends. The ] key shows the scene.", &censor::g_blackScenes},
     {"Censor only until dressed", "Women and Lucia. Off: always censored.", &censor::g_untilDressed},
 };
@@ -301,7 +404,7 @@ static const char* const REDUCE_HELP = "Bust, hips, butt and thighs. 0 leaves th
 static void KEROSENE_CALL onToggleK(void* t, int32_t on) {
     std::atomic<bool>* value = static_cast<const Toggle*>(t)->value;
     *value = on != 0;
-    if (value != &censor::g_blackScenes && value != &censor::g_untilDressed) g_changed = true;  // clothing options only
+    if (value != &censor::g_hide && value != &censor::g_blackScenes && value != &censor::g_untilDressed) g_changed = true;  // clothing options only
 }
 static void KEROSENE_CALL onReduceK(void*, int32_t v) { g_reduce = std::clamp(static_cast<int>(v), 0, 100); }
 static void KEROSENE_CALL onChoiceK(void* c, int32_t v) { *static_cast<const Choice*>(c)->value = std::clamp(static_cast<int>(v), 0, 2); }
@@ -393,7 +496,7 @@ static void scriptMain() {
     bool on = false;
     for (;;) {
         if (g_changed.exchange(false))
-            for (Seen& s : g_seen) s.dressed = false, s.tries = 0;
+            for (Seen& s : g_seen) s.dressed = false, s.tries = 0, s.attempt = 0;
         if (on && !g_enabled) restoreBodies();
         on = g_enabled;
         if (on) pass();
@@ -404,7 +507,7 @@ static void scriptMain() {
 BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
     if (reason == DLL_PROCESS_ATTACH) {
         g_module = module;
-        unloadHandlerRegister(module, restoreBodies);
+        unloadHandlerRegister(module, undoAll);
         scriptRegister(module, scriptMain);
         scriptRegisterAdditionalThread(module, censor::script);  // censoring draws every frame, without waiting for clothes
     } else if (reason == DLL_PROCESS_DETACH) {

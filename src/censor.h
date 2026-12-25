@@ -1,4 +1,5 @@
-// On-screen censoring: blur or bars over nudists, dancers, women and Lucia, and a black screen.
+// On-screen censoring: blur or bars over nudists, dancers, women and Lucia, and a black screen. Whoever has no clothes on
+// is made invisible until they have; Modesty 6 by Omar Raslan (MIT) does this too, and gave the idea.
 //
 // Idea and features based on Modesty 0.22 by KingofKFCJamal (github.com/KingofKFCJamal/Modesty-GTA6). The code below was
 // written from scratch, because Modesty carries no licence: people come from worldGetAll, blur from ViceHook's drawBlur,
@@ -9,6 +10,7 @@ namespace censor {
 enum Style { NONE, BLUR, BARS };
 static std::atomic<int> g_nude{BLUR}, g_women{BLUR}, g_lucia{BLUR};
 static std::atomic<bool> g_untilDressed{true};  // women and Lucia: only while the loose clothes haven't arrived
+static std::atomic<bool> g_hide{true};          // nobody unclothed is drawn at all
 static std::atomic<bool> g_blackScenes{true};   // a cutscene with someone unclothed: black screen
 
 static uint32_t (*pState)(uint32_t*);  // gameState, ViceHook 0.32+
@@ -19,6 +21,7 @@ static bool g_cover;                   // black screen from the key
 struct Person {
     Ped ped;
     bool woman = false, special = false, nude = false;
+    bool hidden = false;  // made invisible by this mod
     int nudeReads = 0;   // readings in a row without clothes
     ULONGLONG next = 0;  // when to look at the clothes again
     int pelvis = -1, chest = -1;
@@ -30,21 +33,20 @@ static std::vector<Person> g_people;
 static constexpr uint32_t BODYSUIT = 0x908852AFu, CORSET = 0x96B79275u;
 static constexpr uint32_t TOWEL = 0x93D8D754u;  // women's are bath towels; men's are nearly all neck towels, which cover nothing
 
-static bool isNude(Ped p, bool woman) {
+static bool isNude(const std::vector<WornPiece>& w, bool woman) {
     static const std::vector<uint32_t> LOW = slots({"pants", "shorts", "skirts", "dress", "undies", "lingerie", "swimsuit",
                                                     "costume", "cycling", "coats", "fullbody"});
     static const std::vector<uint32_t> HIGH = slots({"tshirts", "shirts", "tanktops", "sweatshirts", "hoodies", "jackets",
                                                      "coats", "vests", "gilets", "dress", "bras", "lingerie", "swimsuit",
                                                      "costume", "cycling", "armortorso", "fullbody"});
-    const std::vector<WornPiece> w = worn(p);
     if (w.empty()) return false;  // still loading
     auto any = [&](const std::vector<uint32_t>& list) {
         return std::any_of(w.begin(), w.end(), [&](const WornPiece& x) { return has(list, x.category); });
     };
     bool low = any(LOW), high = any(HIGH);
     for (const WornPiece& x : w) {  // this mod's own pieces cover, whatever category they are in
-        low = low || in(SKIRTS, x.item) || in(PANTS, x.item);
-        high = high || in(HOODS, x.item) || in(SHIRTS, x.item);
+        low = low || ourBottom(x.item);
+        high = high || ourTop(x.item);
         const bool whole = x.category == BODYSUIT || (woman && x.category == TOWEL);
         low = low || whole;
         high = high || whole || x.category == CORSET;
@@ -52,8 +54,30 @@ static bool isNude(Ped p, bool woman) {
     return !low || (woman && !high);
 }
 
+static bool confirmedNude(Ped p) {
+    return std::any_of(g_people.begin(), g_people.end(), [&](const Person& x) { return x.ped == p && x.nudeReads >= 2; });
+}
+
+// Takes someone out of the picture while they have nothing on. Nudists and dancers count from the first frame, before
+// their clothes can be read. The player's own character is never hidden: that one gets a mask.
+static void hideOrShow(Person& x, Ped me) {
+    const Seen* s = find(x.ped);
+    const bool bare = x.nude || (x.special && !(s && s->dressed));
+    if (g_hide && g_cycle != 2 && bare && !(x.ped == me)) {
+        if (ENTITY::IS_ENTITY_VISIBLE(x.ped)) ENTITY::SET_ENTITY_VISIBLE(x.ped, FALSE), x.hidden = true;
+    } else if (x.hidden) {  // only whoever this mod hid
+        ENTITY::SET_ENTITY_VISIBLE(x.ped, TRUE);
+        x.hidden = false;
+    }
+}
+static void showAll() {
+    for (Person& x : g_people)
+        if (x.hidden && ENTITY::DOES_ENTITY_EXIST(x.ped)) ENTITY::SET_ENTITY_VISIBLE(x.ped, TRUE), x.hidden = false;
+}
+
 static void refreshPeople(ULONGLONG now) {
     const std::vector<Ped> peds = allPeds();
+    const Ped me = PLAYER::PLAYER_PED_ID();
     g_people.erase(std::remove_if(g_people.begin(), g_people.end(),
                                   [&](const Person& x) { return std::find(peds.begin(), peds.end(), x.ped) == peds.end(); }),
                    g_people.end());
@@ -64,18 +88,25 @@ static void refreshPeople(ULONGLONG now) {
             Person fresh;
             fresh.ped = p;
             fresh.woman = !PED::IS_PED_MALE(p);
-            const uint64_t model = vh::invoke<uint64_t>(0x6DEF2C9A2589560Cull, p);  // GET_ENTITY_MODEL with all 64 bits
-            fresh.special = std::find(std::begin(NUDE_MODELS), std::end(NUDE_MODELS), model) != std::end(NUDE_MODELS);
+            fresh.special = isNudeModel(p);
             fresh.pelvis = ENTITY::GET_ENTITY_BONE_INDEX_BY_NAME(p, static_cast<int>(joaat("skel_pelvis")));
             fresh.chest = ENTITY::GET_ENTITY_BONE_INDEX_BY_NAME(p, static_cast<int>(joaat("skel_spine3")));
             g_people.push_back(fresh);
             it = g_people.end() - 1;
         }
         if (now >= it->next) {
-            it->nude = isNude(p, it->woman);
+            const std::vector<WornPiece> w = worn(p);
+            it->nude = isNude(w, it->woman);
             it->nudeReads = it->nude ? std::min(it->nudeReads + 1, 2) : 0;
-            it->next = now + (it->nudeReads == 1 ? 150 : 700);  // a first reading is confirmed soon
+            // Looks still loading, first readings and hidden people are looked at again soon.
+            it->next = now + (w.empty() || it->nudeReads == 1 || it->hidden ? 150 : 700);
+            Seen* s = find(p);
+            auto on = [&](uint32_t item) {
+                return !item || std::any_of(w.begin(), w.end(), [&](const WornPiece& x) { return x.item == item; });
+            };
+            if (s && s->dressed && !w.empty() && !(on(s->top) && on(s->bottom))) s->dressed = false;  // the game took them off
         }
+        hideOrShow(*it, me);
     }
 }
 
@@ -236,7 +267,7 @@ static void script() {
 
         if (!scene || !g_blackScenes) sceneBlack = false;
         if (!scene) sceneShown = false;
-        if (now >= nextList) refreshPeople(now), nextList = now + 150;
+        if (now >= nextList) refreshPeople(now), nextList = now + 50;
         if (g_cover || sceneBlack) {
             drawRect(0, 0, 1, 1, 0x000000FFu);
             continue;
@@ -248,16 +279,16 @@ static void script() {
         for (const Person& x : g_people) {
             const int style = styleFor(x, me);
             const bool blackens = scene && g_blackScenes && !sceneShown && g_cycle != 2 && x.nudeReads >= 2;  // a look still loading can read as nude once
-            if ((style == NONE && !blackens) || drawn >= 64 || !ENTITY::DOES_ENTITY_EXIST(x.ped)) continue;
+            if (((style == NONE || x.hidden) && !blackens) || drawn >= 64 || !ENTITY::DOES_ENTITY_EXIST(x.ped)) continue;
             const Vector3 d = minus(ENTITY::GET_ENTITY_COORDS(x.ped, FALSE), camera.eye);
             const float far2 = dot(d, d);
-            if (far2 > 80.0f * 80.0f || ENTITY::IS_ENTITY_OCCLUDED(x.ped)) continue;
+            if (far2 > 80.0f * 80.0f || (!x.hidden && ENTITY::IS_ENTITY_OCCLUDED(x.ped))) continue;
             if (blackens && far2 < 15.0f * 15.0f) {
                 sceneBlack = true;  // until the scene ends
                 drawRect(0, 0, 1, 1, 0x000000FFu);
                 break;
             }
-            if (style != NONE && draw(camera, x, style)) ++drawn;
+            if (style != NONE && !x.hidden && draw(camera, x, style)) ++drawn;
         }
     }
 }
