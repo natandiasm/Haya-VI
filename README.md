@@ -155,7 +155,7 @@ Two scripts run side by side as fibers on the game's script thread. `scriptMain`
 
 ## What has been checked
 
-- Compiles with MinGW-w64 (GCC 13). The Visual Studio 2022 compiler (19.44, run under Wine) builds it with `/W4 /WX` and no warnings. `build.cmd` itself hasn't been run on Windows yet.
+- Compiles with MinGW-w64 (GCC 13). `build.cmd` passes on Windows with Visual Studio 2022 (GitHub Actions), with `/W4 /WX` and no warnings.
 - Checked in ViceHook's simulator, with fake people added to it: dressing, removing old pieces, restoring proportions, mask position, black screen and pausing. That fake world is not in this repository; `build.cmd` only checks loading and the "ViceHook too old" notice.
 - **Not checked:** anything in the real game, and the `[` and `]` keys.
 
